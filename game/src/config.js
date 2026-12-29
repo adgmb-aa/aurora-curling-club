@@ -1,61 +1,88 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
+// Aurora Curling Club: every rink measurement, team colour and tuning number in one place.
+// The sheet is drawn from above on a fixed 1280x720 logical canvas: the hack sits on the
+// left, the house on the right, and the scoreboard panel owns the right-hand strip.
 
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
+export const VIEW = { width: 1280, height: 720 };
 
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
-export const STEP = 1 / 60;
-
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
+export const SHEET = {
+  left: 36,
+  right: 936,
+  top: 74,
+  bottom: 646,
+  hackX: 128,
+  hogX: 552,
+  teeX: 776,
+  backX: 900,
+  centreY: 360,
 };
 
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
+export const HOUSE = {
+  x: SHEET.teeX,
+  y: SHEET.centreY,
+  outer: 112,
+  rings: [112, 76, 40, 13],
 };
 
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
+export const STONE = {
+  radius: 16,
+  friction: 74,          // px/s^2 of ice drag on an unswept stone
+  sweptFriction: 0.52,   // sweeping melts a film of water: drag falls to this share
+  curlAccel: 22,         // px/s^2 of sideways bend at full handle, growing as speed falls
+  sweptCurl: 0.42,       // sweeping also holds the line straighter
+  restitution: 0.93,     // stone-on-stone bounce; granite keeps most of its pace
+  boardRestitution: 0.38,
+  minSpeed: 4,           // below this a stone is at rest
+  drawSpeed: 310,        // hack-to-button weight with no sweeping
+  minDelivery: 221,
+  maxDelivery: 650,
 };
 
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
-export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
+export const MATCH = {
+  ends: 4,
+  stonesPerEnd: 6,
+  aiThinkSeconds: 1.15,
+  settleSeconds: 0.85,
 };
 
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+export const TEAMS = [
+  {
+    id: 'you',
+    name: 'YOU',
+    club: 'Aurora',
+    handle: '#e5484d',
+    handleDark: '#9e2b30',
+    glow: 'rgba(229,72,77,0.55)',
+  },
+  {
+    id: 'ai',
+    name: 'RIVAL',
+    club: 'Northlight',
+    handle: '#f5b53f',
+    handleDark: '#a86f14',
+    glow: 'rgba(245,181,63,0.55)',
+  },
+];
 
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export const ICE = {
+  deep: '#b9d9e8',
+  light: '#eef7fb',
+  line: 'rgba(23,68,102,0.55)',
+  hog: '#c63d45',
+  board: '#12344d',
+  boardEdge: '#2dd4bf',
+  ink: '#102a3d',
+  panel: '#0b2236',
+  panelEdge: 'rgba(125,211,252,0.35)',
+  paper: '#eaf6fc',
+  muted: '#9fc3d8',
+};
+
+export const FONT = '"Avenir Next", "Segoe UI", system-ui, sans-serif';
+
+export function clamp(value, low, high) {
+  return value < low ? low : value > high ? high : value;
+}
+
+export function lerp(a, b, t) {
+  return a + (b - a) * t;
+}

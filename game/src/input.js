@@ -1,53 +1,77 @@
-// Keyboard and pointer input. Held keys give a steering direction; one-shot presses (start or
-// restart, pause) are queued as bit flags and taken once by the loop, so a press between two
-// frames is never lost and never counted twice.
+// Keyboard and pointer input for the sheet. The mouse aims the line, A/D (or Q/E) turn the
+// handle, holding Space or the mouse button charges weight and releasing delivers; while a
+// stone travels the same hold sweeps. One-shot presses queue up so no tap is ever lost.
 
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
+import { VIEW, clamp } from './config.js';
 
-const LEFT = new Set(['ArrowLeft', 'KeyA']);
-const RIGHT = new Set(['ArrowRight', 'KeyD']);
-const CONFIRM = new Set(['Space', 'Enter']);
-const PAUSE = new Set(['KeyP', 'Escape']);
+export class Input {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.mouse = { x: 776, y: 360, down: false, inside: true };
+    this.keys = new Set();
+    this.presses = [];
+    this.wheelDelta = 0;
+    canvas.addEventListener('pointermove', (event) => this.trackPointer(event));
+    canvas.addEventListener('pointerdown', (event) => {
+      this.trackPointer(event);
+      this.mouse.down = true;
+      this.presses.push('pointer');
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointerup', () => {
+      this.mouse.down = false;
+      this.presses.push('release');
+    });
+    canvas.addEventListener('pointerleave', () => {
+      this.mouse.inside = false;
+    });
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      this.wheelDelta += Math.sign(event.deltaY);
+    }, { passive: false });
+    window.addEventListener('keydown', (event) => {
+      if (event.repeat) return;
+      this.keys.add(event.code);
+      this.presses.push(event.code);
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
+        event.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', (event) => {
+      this.keys.delete(event.code);
+      if (event.code === 'Space') this.presses.push('release');
+    });
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.mouse.down = false;
+    });
+  }
 
-export function createInput(target) {
-  let left = false;
-  let right = false;
-  let actions = 0;
+  trackPointer(event) {
+    const rect = this.canvas.getBoundingClientRect();
+    this.mouse.x = clamp(((event.clientX - rect.left) / rect.width) * VIEW.width, 0, VIEW.width);
+    this.mouse.y = clamp(((event.clientY - rect.top) / rect.height) * VIEW.height, 0, VIEW.height);
+    this.mouse.inside = true;
+  }
 
-  window.addEventListener('keydown', (event) => {
-    if (LEFT.has(event.code)) left = true;
-    else if (RIGHT.has(event.code)) right = true;
-    else if (CONFIRM.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_CONFIRM;
-    } else if (PAUSE.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_PAUSE;
-    } else return;
-    event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => {
-    if (LEFT.has(event.code)) left = false;
-    else if (RIGHT.has(event.code)) right = false;
-  });
-  // A key released while the tab is hidden never sends keyup: let go of everything on blur.
-  window.addEventListener('blur', () => {
-    left = false;
-    right = false;
-  });
-  target.addEventListener('pointerdown', () => {
-    actions |= ACTION_CONFIRM;
-  });
+  held(code) {
+    return this.keys.has(code);
+  }
 
-  return {
-    /** -1 for left, 1 for right, 0 for neither or both. */
-    direction() {
-      return (right ? 1 : 0) - (left ? 1 : 0);
-    },
-    /** The one-shot presses since the last call, as ACTION_* flags. */
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
-    },
-  };
+  charging() {
+    return this.mouse.down || this.keys.has('Space');
+  }
+
+  /** Drain queued one-shot presses: key codes, 'pointer' and 'release'. */
+  takePresses() {
+    const taken = this.presses;
+    this.presses = [];
+    return taken;
+  }
+
+  takeWheel() {
+    const taken = this.wheelDelta;
+    this.wheelDelta = 0;
+    return taken;
+  }
 }
